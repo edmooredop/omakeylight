@@ -180,6 +180,7 @@ to a sane value on read.
 | `Service.qml` | The light: one layer-shell surface per monitor, plus IPC |
 | `BarWidget.qml` | Bar button; owns the `shell.json` entry |
 | `Panel.qml` | The dropdown: swatch, switch, three sliders |
+| `ServiceProxy.qml` | Service stand-in over IPC, for widgets hosted by a replacement bar |
 | `Model.js` | Colour maths and settings normalisation, no QML types |
 
 The service owns live values and pixels; the widget owns persistence. Anything
@@ -198,6 +199,20 @@ under plain Node. Saving any file here hot-reloads the plugin; if a change
 doesn't land, force it with `omarchy-shell shell rescanPlugins`.
 
 ## Changelog
+
+### 1.1.2
+
+- **Fix: the bar button did nothing under a custom bar.** Omarchy 4.5+ only
+  lets the stock bar give widgets their plugin's service. With a cloned bar
+  (`bar.id` set to something like `you.bar`), the widget got no service, so
+  clicks, scrolls, and the panel had no effect, and saved settings never
+  reached the light. The widget now falls back to a proxy that sends commands
+  over the existing `keylight` IPC target and reads live state from
+  `$XDG_RUNTIME_DIR/omakeylight-state.json`, which the service publishes.
+  Settings persist as before.
+- The service also re-hydrates when the host refreshes its bar config, not
+  only when it gets a new facade.
+- New IPC method `adopt <json>` (used by the proxy).
 
 ### 1.1.1
 

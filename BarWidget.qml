@@ -15,8 +15,23 @@ BarWidget {
   id: root
   moduleName: "io.github.edmooredop.omakeylight"
 
-  readonly property var service: bar && bar.shell && typeof bar.shell.serviceFor === "function"
-    ? bar.shell.serviceFor(moduleName) : null
+  // The real service when the host hands it over (the stock bar does). A
+  // replacement bar gets a facade with no service lookup on Omarchy 4.5+, so
+  // then the widget falls back to `ipcService`, which has the same shape and
+  // reaches the service over IPC. See ServiceProxy.qml.
+  property var hostService: null
+  readonly property var service: hostService ? hostService : ipcService
+
+  function lookupHostService() {
+    var found = bar && bar.shell && typeof bar.shell.serviceFor === "function"
+      ? bar.shell.serviceFor(moduleName) : null
+    if (found !== hostService) hostService = found
+  }
+
+  ServiceProxy {
+    id: ipcService
+    active: !root.hostService
+  }
 
   readonly property bool lightOn: service ? service.on === true : false
   readonly property int kelvin: service ? service.kelvin : Model.clampKelvin(setting("kelvin", 4300))
@@ -159,7 +174,10 @@ BarWidget {
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
-  onBarChanged: injectPanel()
+  onBarChanged: {
+    lookupHostService()
+    injectPanel()
+  }
   onSettingsChanged: {
     injectPanel()
     adoptStored()
@@ -179,17 +197,25 @@ BarWidget {
   // Belt and braces alongside the service's own hydration: if a reload hands
   // us a service still sitting at its defaults while shell.json says
   // otherwise, push the stored values in. `serviceFor` is a plain call rather
-  // than a reactive binding, so this also runs on a short timer to catch a
-  // service that appears after the widget has already been constructed.
+  // than a reactive binding, so keep asking on a short timer in case the
+  // service registers after this widget was built. If it never turns up
+  // (a replacement bar), settle on the IPC proxy and push through that.
   Timer {
     interval: 400
     repeat: true
     running: true
+    property int attempts: 0
     onTriggered: {
-      if (!root.service) return
-      root.adoptStored()
-      if (root.service.hydrated !== undefined) root.service.hydrated = true
-      stop()
+      root.lookupHostService()
+      attempts++
+      if (root.hostService) {
+        root.adoptStored()
+        if (root.hostService.hydrated !== undefined) root.hostService.hydrated = true
+        stop()
+      } else if (attempts >= 10) {
+        root.adoptStored()
+        stop()
+      }
     }
   }
 

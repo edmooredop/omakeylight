@@ -39,6 +39,15 @@ Item {
 
   onShellChanged: hydrateFromConfig()
 
+  // The host can also refresh `barConfig` on the facade it already handed us,
+  // without swapping the facade, so `onShellChanged` alone misses the case
+  // where the first snapshot came in before the layout was loaded.
+  Connections {
+    target: root.shell
+    ignoreUnknownSignals: true
+    function onBarConfigChanged() { root.hydrateFromConfig() }
+  }
+
   function hydrateFromConfig() {
     if (hydrated || !shell || !shell.barConfig) return
     var layout = shell.barConfig.layout
@@ -204,6 +213,53 @@ Item {
 
   function toggleSpanMonitors() { setSpanMonitors(!root.spanMonitors) }
 
+  // ---- published state ---------------------------------------------------
+  // Omarchy 4.5+ gives widgets hosted by a replacement bar (`bar.id` naming a
+  // clone of omarchy.bar) a facade with no service lookup, so the bar widget
+  // cannot hold this object. It falls back to ServiceProxy.qml, which sends
+  // commands over IPC and reads the live values from this file.
+  //
+  // `seq` counts real mutations (changed()), not adopt(), so the proxy can
+  // tell "the user changed something, persist it" from "the service just
+  // loaded its settings". `instance` changes on every service restart so a
+  // reset counter isn't mistaken for a mutation.
+  property int mutationSeq: 0
+  readonly property string instanceId: String(Date.now()) + "-" + Math.floor(Math.random() * 1e6)
+  onChanged: root.mutationSeq++
+
+  readonly property string stateFilePath: {
+    var dir = Quickshell.env("XDG_RUNTIME_DIR")
+    return dir ? dir + "/omakeylight-state.json" : ""
+  }
+
+  readonly property string publishedState: JSON.stringify({
+    on: root.on,
+    kelvin: root.kelvin,
+    brightness: root.brightness,
+    coverage: root.coverage,
+    falloffDepth: root.falloffDepth,
+    falloffSize: root.falloffSize,
+    falloffCenter: root.falloffCenter,
+    falloffDirection: root.falloffDirection,
+    spanMonitors: root.spanMonitors,
+    seq: root.mutationSeq,
+    instance: root.instanceId
+  })
+  onPublishedStateChanged: publishTimer.restart()
+
+  // Coalesces a slider drag or a burst of wheel ticks into one write.
+  Timer {
+    id: publishTimer
+    interval: 30
+    onTriggered: if (root.stateFilePath) stateFile.setText(root.publishedState + "\n")
+  }
+
+  FileView {
+    id: stateFile
+    path: root.stateFilePath
+    printErrors: false
+  }
+
   // ---- IPC ---------------------------------------------------------------
   // Bindable from Hyprland, e.g.
   //   o.bind("SUPER SHIFT", "L", "exec", "omarchy-shell keylight toggle")
@@ -227,11 +283,25 @@ Item {
     function flipFalloff(): string { root.flipFalloff(); return root.falloffDirection }
     function setSpanMonitors(value: string): string { root.setSpanMonitors(value); return root.spanMonitors ? "true" : "false" }
     function toggleSpanMonitors(): string { root.toggleSpanMonitors(); return root.spanMonitors ? "true" : "false" }
+    // Used by ServiceProxy.qml to push shell.json's values in. Counts as
+    // hydration, so a later stale barConfig snapshot can't overwrite them.
+    function adopt(json: string): string {
+      try {
+        root.adopt(JSON.parse(json))
+        root.hydrated = true
+      } catch (e) {
+        return "error: " + e
+      }
+      return JSON.stringify(root.state())
+    }
     function status(): string { return JSON.stringify(root.state()) }
     function ping(): string { return "ok" }
   }
 
-  Component.onCompleted: hydrateFromConfig()
+  Component.onCompleted: {
+    hydrateFromConfig()
+    publishTimer.restart()
+  }
 
   // Every attached monitor's horizontal extent in layout space, in one plain
   // list so the per-monitor slice can be worked out with no QML types in the
