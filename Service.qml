@@ -2,7 +2,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import qs.Ui
 import "Model.js" as Model
 
 // The light itself.
@@ -53,7 +52,7 @@ Item {
     var layout = shell.barConfig.layout
     if (!layout) return
 
-    var sections = ["left", "center", "right"]
+    var sections = ["left", "centerBegin", "center", "centerEnd", "right"]
     for (var s = 0; s < sections.length; s++) {
       var entries = layout[sections[s]]
       if (!Array.isArray(entries)) continue
@@ -329,8 +328,8 @@ Item {
 
       screen: modelData
       // Kept mapped through the fade so the opacity animation has something to
-      // animate; `remapping` pulses it unmapped when the monitor moves.
-      visible: (root.on || fill.opacity > 0) && !remapGuard.remapping
+      // animate.
+      visible: root.on || fill.opacity > 0
       color: "transparent"
 
       anchors { top: true; left: true; right: true }
@@ -353,11 +352,6 @@ Item {
       // drags all land on whatever is underneath, including the wallpaper's
       // own double-click-to-change-background handler.
       mask: Region {}
-
-      ScreenMoveRemap {
-        id: remapGuard
-        window: panel
-      }
 
       // The light itself. Painted as a horizontal gradient rather than a flat
       // fill, so brightness can fall away across the screen the way a real

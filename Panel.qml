@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
 
@@ -38,7 +39,7 @@ Panel {
   readonly property bool multiMonitor: screenRects.length > 1
   readonly property var seams: multiMonitor && spanMonitors ? Model.screenSeams(screenRects) : []
 
-  readonly property color foreground: bar ? bar.foreground : Color.foreground
+  readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
   readonly property color dim: Qt.darker(foreground, 1.55)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
 
@@ -273,7 +274,7 @@ Panel {
               width: 2
               height: parent.height
               x: Math.round((parent.width - 2) * modelData)
-              color: bar ? bar.background : Color.background
+              color: bar ? bar.background : Commons.Color.background
               opacity: 0.85
             }
           }
@@ -344,8 +345,8 @@ Panel {
             cursorIndex: root.cursorActive && root.focusSection === "direction"
               ? (root.falloffDirection === "left" ? 0 : 1) : -1
             foreground: root.foreground
-            background: bar ? bar.background : Color.background
-            accent: bar ? bar.foreground : Color.accent
+            background: bar ? bar.background : Commons.Color.background
+            accent: bar ? bar.foreground : Commons.Color.accent
             fontFamily: root.fontFamily
             onChanged: function(value) { if (root.service) root.service.setFalloffDirection(value) }
             onHovered: function(index, isHovered) { if (isHovered) root.setCursor("direction") }
@@ -456,7 +457,7 @@ Panel {
       hasCursor: row.hasCursor
       outline: true
       foreground: root.foreground
-      accent: bar ? bar.foreground : Color.accent
+      accent: bar ? bar.foreground : Commons.Color.accent
 
       MouseArea {
         anchors.fill: parent

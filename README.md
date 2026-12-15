@@ -200,6 +200,17 @@ doesn't land, force it with `omarchy-shell shell rescanPlugins`.
 
 ## Changelog
 
+### 1.1.3
+
+- **Fix: Omarchy 4.6 compatibility.** `ScreenMoveRemap` was removed from
+  `qs.Ui` in Omarchy 4.6, causing `Service.qml` to fail to load. Removed
+  `ScreenMoveRemap` (matching Omarchy 4.6's own bottom-layer surfaces).
+- **Fix: `Panel.qml` color fallback warnings.** Imported `qs.Commons as
+  Commons` and qualified `Commons.Color.*` fallbacks so QML no longer logs
+  `Unable to assign [undefined] to QColor` during initialization.
+- Hydrate bar config from `centerBegin` and `centerEnd` in addition to
+  `left`, `center`, and `right`.
+
 ### 1.1.2
 
 - **Fix: the bar button did nothing under a custom bar.** Omarchy 4.5+ only
